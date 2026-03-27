@@ -1,37 +1,77 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
-function getToken() {
-  return localStorage.getItem('ft_token')
-}
-
-async function request(method, path, body = null) {
-  const headers = { 'Content-Type': 'application/json' }
-  const token = getToken()
-  if (token) headers['Authorization'] = `Bearer ${token}`
-
-  const opts = { method, headers }
-  // Only attach body if it has actual content
-  if (body !== null && body !== undefined && Object.keys(body).length > 0) {
-    opts.body = JSON.stringify(body)
+async function safeJson(res) {
+  try {
+    return await res.json()
+  } catch {
+    return {}
   }
-
-  const res = await fetch(`${BASE}${path}`, opts)
-
-  if (res.status === 401) {
-    localStorage.removeItem('ft_token')
-    localStorage.removeItem('ft_user')
-    window.location.href = '/login'
-    return
-  }
-
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.message || 'Something went wrong')
-  return json
 }
 
 export const api = {
-  get:    (path)        => request('GET',    path),
-  post:   (path, body)  => request('POST',   path, body),
-  put:    (path, body)  => request('PUT',    path, body),
-  delete: (path, body)  => request('DELETE', path, body),
+  demoMode: DEMO_MODE,
+
+  async get(path) {
+    if (DEMO_MODE) return { demo: true }
+
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        credentials: 'include',
+      })
+      return await safeJson(res)
+    } catch (error) {
+      console.warn('GET failed:', path, error)
+      return { error: true, message: 'Backend unavailable' }
+    }
+  },
+
+  async post(path, data) {
+    if (DEMO_MODE) return { demo: true, success: true }
+
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      })
+      return await safeJson(res)
+    } catch (error) {
+      console.warn('POST failed:', path, error)
+      return { error: true, message: 'Backend unavailable' }
+    }
+  },
+
+  async put(path, data) {
+    if (DEMO_MODE) return { demo: true, success: true }
+
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      })
+      return await safeJson(res)
+    } catch (error) {
+      console.warn('PUT failed:', path, error)
+      return { error: true, message: 'Backend unavailable' }
+    }
+  },
+
+  async delete(path) {
+    if (DEMO_MODE) return { demo: true, success: true }
+
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      return await safeJson(res)
+    } catch (error) {
+      console.warn('DELETE failed:', path, error)
+      return { error: true, message: 'Backend unavailable' }
+    }
+  },
 }

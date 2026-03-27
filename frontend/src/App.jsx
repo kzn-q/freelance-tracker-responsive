@@ -17,7 +17,9 @@ import Layout from './components/Layout'
 import { DEMO_USER } from './data/demoData'
 
 export const AuthCtx = createContext(null)
-export function useAuth() { return useContext(AuthCtx) }
+export function useAuth() {
+  return useContext(AuthCtx)
+}
 
 function PrivateRoute({ children }) {
   const { user } = useAuth()
@@ -34,33 +36,59 @@ export default function App() {
     const token = localStorage.getItem('ft_token')
     const savedUser = localStorage.getItem('ft_user')
     const guestMode = localStorage.getItem('ft_guest')
+    const forceDemo = import.meta.env.VITE_DEMO_MODE === 'true'
+
+    if (forceDemo) {
+      setUser(DEMO_USER)
+      setIsGuest(true)
+      localStorage.setItem('ft_guest', 'true')
+      setAuthLoading(false)
+      return
+    }
+
     if (guestMode === 'true') {
       setUser(DEMO_USER)
       setIsGuest(true)
     } else if (token && savedUser) {
-      try { setUser(JSON.parse(savedUser)) }
-      catch {
+      try {
+        setUser(JSON.parse(savedUser))
+      } catch {
         localStorage.removeItem('ft_token')
         localStorage.removeItem('ft_user')
       }
     }
+
     setAuthLoading(false)
   }, [])
 
   const login = (userData, token) => {
-    setUser(userData); setIsGuest(false)
+    setUser(userData)
+    setIsGuest(false)
     localStorage.setItem('ft_token', token)
     localStorage.setItem('ft_user', JSON.stringify(userData))
     localStorage.removeItem('ft_guest')
   }
 
   const loginAsGuest = () => {
-    setUser(DEMO_USER); setIsGuest(true)
+    setUser(DEMO_USER)
+    setIsGuest(true)
     localStorage.setItem('ft_guest', 'true')
   }
 
   const logout = () => {
-    setUser(null); setIsGuest(false)
+    const forceDemo = import.meta.env.VITE_DEMO_MODE === 'true'
+
+    if (forceDemo) {
+      setUser(DEMO_USER)
+      setIsGuest(true)
+      localStorage.setItem('ft_guest', 'true')
+      localStorage.removeItem('ft_token')
+      localStorage.removeItem('ft_user')
+      return
+    }
+
+    setUser(null)
+    setIsGuest(false)
     localStorage.removeItem('ft_token')
     localStorage.removeItem('ft_user')
     localStorage.removeItem('ft_guest')
@@ -73,7 +101,13 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh', background:'var(--bg)' }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        background: 'var(--bg)'
+      }}>
         <div className="spinner" />
       </div>
     )
@@ -83,11 +117,20 @@ export default function App() {
     <AuthCtx.Provider value={{ user, isGuest, login, loginAsGuest, logout, updateUser }}>
       <Routes>
         {/* Public pages */}
-        <Route path="/" element={user ? <Navigate to="/dashboard" replace /> : <Landing />} />
-        <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
-        <Route path="/register" element={user ? <Navigate to="/dashboard" replace /> : <Register />} />
+        <Route
+          path="/"
+          element={user ? <Navigate to="/dashboard" replace /> : <Landing />}
+        />
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/dashboard" replace /> : <Login />}
+        />
+        <Route
+          path="/register"
+          element={user ? <Navigate to="/dashboard" replace /> : <Register />}
+        />
 
-        {/* App — all nested under /dashboard base via Layout */}
+        {/* Protected app */}
         <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/projects" element={<Projects />} />
